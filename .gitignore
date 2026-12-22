@@ -1,0 +1,43 @@
+# Zugangsdaten und Zertifikate
+.env
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+
+# Build-Artefakte
+*.dmg
+*.xcarchive
+.build/
+.build-tools/
+.swiftpm/
+build/
+dist/
+DerivedData/
+Vendor/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+
+# Modelle werden von der App geladen, nie eingecheckt
+*.onnx
+
+# Private Bilder dürfen niemals ins Repository gelangen.
+# Synthetische Testbilder erzeugt die Testsuite zur Laufzeit.
+/TestData/
+/private/
+*.png
+!/App/Resources/Assets.xcassets/**/*.png
+*.jpg
+*.jpeg
+*.JPG
+*.JPEG
+*.heic
+*.HEIC
+*.heif
+*.tif
+*.tiff
+*.webp
+*.bmp
+*.sqlite
+*.sqlite-*

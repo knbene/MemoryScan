@@ -1,0 +1,121 @@
+{
+  "sourceLanguage": "de",
+  "strings": {
+    "Auf %lld Bildern sind mehrere Personen. Wähle dort dein Gesicht aus, sonst werden sie nicht verwendet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Auf einem Bild sind mehrere Personen. Wähle dort dein Gesicht aus, sonst wird es nicht verwendet."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Auf %lld Bildern sind mehrere Personen. Wähle dort dein Gesicht aus, sonst werden sie nicht verwendet."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Auf %lld Bildern mit dir war kein Gesicht zu erkennen. Dagegen hilft keine Schwelle, eventuell aber die Gründlichkeit „Gründlich“.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Auf einem Bild mit dir war kein Gesicht zu erkennen. Dagegen hilft keine Schwelle, eventuell aber die Gründlichkeit „Gründlich“."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Auf %lld Bildern mit dir war kein Gesicht zu erkennen. Dagegen hilft keine Schwelle, eventuell aber die Gründlichkeit „Gründlich“."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Bilder ließen sich nicht verarbeiten.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ein Bild ließ sich nicht verarbeiten."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Bilder ließen sich nicht verarbeiten."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Treffer ließen sich nicht kopieren.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ein Treffer ließ sich nicht kopieren."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Treffer ließen sich nicht kopieren."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "etwa %lld Jahre alt": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "etwa ein Jahr alt"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "etwa %lld Jahre alt"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

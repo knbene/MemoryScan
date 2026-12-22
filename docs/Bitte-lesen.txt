@@ -1,0 +1,18 @@
+MemoryScan installieren
+
+1. Ziehe MemoryScan auf den Ordner „Programme“.
+2. Öffne MemoryScan aus dem Ordner „Programme“.
+
+Meldet macOS beim ersten Öffnen, dass die App nicht überprüft werden konnte:
+MemoryScan ist nicht von Apple notarisiert, weil es dafür ein bezahltes Entwicklerkonto braucht.
+
+3. Klicke in der Meldung auf „Fertig“, nicht auf „In den Papierkorb legen“.
+4. Öffne Systemeinstellungen > Datenschutz & Sicherheit und scrolle nach unten.
+5. Klicke neben „MemoryScan“ auf „Dennoch öffnen“ und bestätige mit deinem Passwort.
+
+Das ist nur einmal nötig. Schalte Gatekeeper dafür nicht ab.
+
+Beim ersten Start führt dich MemoryScan durch die Einrichtung. Dabei lädt es einmalig
+zwei KI-Modelle (etwa 39 MB). Danach brauchst du keine Internetverbindung mehr.
+
+Voraussetzung: Mac mit Apple-Chip und macOS 26 oder neuer.
