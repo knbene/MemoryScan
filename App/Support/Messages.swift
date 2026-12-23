@@ -22,6 +22,7 @@ nonisolated extension ItemIssue {
         case .unreadable: String(localized: "Die Datei lässt sich nicht lesen")
         case .changedDuringRead: String(localized: "Die Datei wurde während des Lesens geändert")
         case .inferenceFailed: String(localized: "Die Gesichtserkennung ist bei diesem Bild gescheitert")
+        case .knownOther: String(localized: "Zeigt eine Person, die du auf einem anderen Bild abgelehnt hast")
         }
     }
 }
@@ -84,6 +85,16 @@ nonisolated extension JobFailure {
         case .folderConflict: String(localized: "Quell- und Zielordner liegen ineinander. Wähle einen Zielordner außerhalb der Quelle.")
         case .database: String(localized: "Die Ergebnisse konnten nicht gespeichert werden. Prüfe den freien Speicherplatz.")
         case .noImages: String(localized: "Im Quellordner liegen keine Bilder in den gewählten Formaten.")
+        }
+    }
+}
+
+nonisolated extension RematchError {
+    var text: String {
+        switch self {
+        case .modelChanged: JobFailure.modelChanged.text
+        case .noReferences: JobFailure.noReferences.text
+        case .noFaceData: String(localized: "Die Gesichtsdaten dieser Analyse wurden gelöscht. Starte eine neue Analyse.")
         }
     }
 }

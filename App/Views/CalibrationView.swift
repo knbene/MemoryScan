@@ -74,7 +74,7 @@ struct CalibrationView: View {
                         Text("Bisher").font(.callout.weight(.medium))
                         if report.suggestion != nil { Text("Vorschlag").font(.callout.weight(.medium)) }
                     }
-                    row("Treffer ab / prüfen ab", thresholds(model.settings.thresholds), report.suggestion.map { thresholds($0.thresholds) })
+                    row("Kopieren ab / vorlegen ab", thresholds(model.settings.thresholds), report.suggestion.map { thresholds($0.thresholds) })
                     row("Richtig gefunden", "\(report.current.correctMatches)", report.suggestion.map { "\($0.expected.correctMatches)" })
                     row("Fälschlich gefunden", "\(report.current.falseMatches)", report.suggestion.map { "\($0.expected.falseMatches)" })
                     row("Zum Prüfen vorgelegt", "\(report.current.toReview)", report.suggestion.map { "\($0.expected.toReview)" })

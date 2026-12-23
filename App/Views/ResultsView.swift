@@ -27,10 +27,10 @@ final class ResultsLoader {
             (items, job, folders, counts, isLoaded) = ([], nil, nil, JobCounts(), true)
             return
         }
-        if job?.id != jobID {
-            job = try? await store.job(jobID)
-            folders = job.flatMap { JobFolders($0.configuration) }
-        }
+        let isSame = job?.id == jobID
+        // Die Grenzen einer Analyse können sich ändern, deshalb jedes Mal neu lesen.
+        job = try? await store.job(jobID)
+        if !isSame { folders = job.flatMap { JobFolders($0.configuration) } }
         self.query = query
         let fresh = (try? await store.items(jobID, filter: query.filter, sort: query.sort, search: query.search, limit: Self.page, offset: 0)) ?? []
         let counts = (try? await store.counts(jobID)) ?? JobCounts()
@@ -135,6 +135,9 @@ struct ResultsView: View {
             }
             if loader.counts.uncertain > 0, !model.isRunning {
                 Button("Unsichere prüfen") { isReviewing = true }.buttonStyle(.borderedProminent)
+            }
+            if let job = loader.job, loader.counts.processed > 0, !model.isRunning {
+                Button("Grenzen einstellen …") { model.adjustedJob = job }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

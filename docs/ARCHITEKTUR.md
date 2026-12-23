@@ -43,7 +43,7 @@ OpenCV wird statisch und nur mit den nötigen Modulen gebaut. Das Endprodukt ent
 Die App läuft in der Sandbox. Der Quellordner wird mit einem Security-Scoped Bookmark gespeichert, das ausschließlich Lesezugriff erlaubt (`securityScopeAllowOnlyReadAccess`). Quelle und Ziel dürfen nicht ineinander liegen. Die Prüfung vergleicht Volume und Inode statt Zeichenketten, damit Symlinks und Groß-/Kleinschreibung sie nicht umgehen.
 
 ### Ein Auftrag ist ein Schnappschuss
-Beim Start speichert ein Auftrag Schwellwerte, Modellkennung und eine Kopie der Referenz-Embeddings. Wer Referenzen ändert, während ein Auftrag pausiert, bekommt keine Mischung aus alten und neuen Maßstäben. Ein neuer Auftrag nutzt den Embedding-Cache und muss Bilder nicht erneut dekodieren.
+Beim Start speichert ein Auftrag Schwellwerte, Modellkennung und eine Kopie der Referenz-Embeddings. Wer Referenzen ändert, während ein Auftrag pausiert, bekommt keine Mischung aus alten und neuen Maßstäben. Ein neuer Auftrag nutzt den Embedding-Cache und muss Bilder nicht erneut dekodieren. Ändern lässt sich der Schnappschuss nur ausdrücklich, durch „Erneut prüfen“ oder „Grenzen einstellen“, und dann für alle offenen Bilder in einer Transaktion.
 
 ### Cache über den Dateiinhalt
 Gefundene Gesichter und Embeddings liegen unter dem SHA-256 der Datei, der Modellkennung und dem Analyseprofil. Pfad und Änderungsdatum spielen keine Rolle, veraltete Treffer sind damit ausgeschlossen.
@@ -72,6 +72,18 @@ Deshalb richtet die Brücke jedes Gesicht in bis zu drei Durchgängen auf. Ist d
 ### Oberfläche
 `AppModel` hält den Zustand auf dem Hauptthread. Alles, was dauert, liegt in Actors des Kerns und meldet Schnappschüsse über einen `AsyncStream`. Ergebnisse lädt die Galerie seitenweise zu 300 Bildern, Vorschauen entstehen nur für sichtbare Bilder. Texte stehen im Code auf Deutsch und werden über `Localizable.xcstrings` übersetzt. Einzahl und Mehrzahl sind dort hinterlegt.
 
+### Neu einordnen ohne neue Analyse
+`RematchService` vergleicht die bei der Analyse gespeicherten Gesichter mit neuen Referenzen oder Schwellen. Vom Menschen beurteilte und schon kopierte Bilder bleiben unverändert, Kopien werden nie automatisch entfernt. Neue Treffer kopiert der `JobRunner` in einem Lauf, der nur ausstehende Kopien nachholt und keine Modelle lädt.
+
+Beim Dazulernen verdirbt ein falsches Gesicht alle weiteren Ergebnisse. Deshalb gilt:
+
+- Vorgeschlagen wird erst ab drei Bestätigungen mit derselben Referenz, höchstens zwölf Gesichter und nur mit Zustimmung.
+- Es zählen nur Gesichter in guter Qualität, die sich auf Gruppenbildern um mindestens 0,10 von den anderen abheben und keiner abgelehnten Person gleichen. Fast gleiche Aufnahmen (ab 0,80) entfallen.
+- Gelernte Referenzen wirken erst ab einer Ähnlichkeit von 0,40. Sonst würde jede weitere Referenz neue unsichere Bilder erzeugen.
+- Ein Gesicht gilt als bekannte andere Person, wenn es mindestens zwei abgelehnten Gesichtern ab 0,55 gleicht und jeweils 0,10 mehr als jeder Referenz. Eine einzelne Ablehnung kann ein Versehen sein und sortiert nichts aus. Ablehnungen, die einer Referenz ab 0,55 gleichen, zählen nicht.
+
+Das Datenbankschema hat dafür seit 1.1 Version 2. Ältere Datenbanken werden beim ersten Start ergänzt, danach öffnet Version 1.0 sie nicht mehr.
+
 ### Schutz vor zu forschen Schwellen
 Der Testlauf schlägt eine Trefferschwelle knapp über dem ähnlichsten Fremden vor, aber nie unter 0,40. Darunter bleiben mindestens 0,10 als Prüfzone. Wenige Testbilder zeigen nicht, wie ähnlich andere Menschen im ganzen Bestand aussehen.
 
@@ -84,7 +96,7 @@ Zwei Werte, die nie vermischt werden:
 
 Der Bildwert ist die höchste Ähnlichkeit über alle Gesichter und alle Referenzen. OpenCV nennt 0,363 als Schwelle für „gleiche Person“, ermittelt an Fotos erwachsener Prominenter (LFW).
 
-| Empfindlichkeit | Treffer ab | Prüfen ab |
+| Empfindlichkeit | Automatisch kopieren ab | Zum Prüfen vorlegen ab |
 | --- | --- | --- |
 | Streng | 0,52 | 0,38 |
 | Ausgewogen | 0,46 | 0,32 |

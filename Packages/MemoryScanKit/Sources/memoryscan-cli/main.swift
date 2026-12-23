@@ -23,6 +23,8 @@ case "install":
 case "validate" where arguments.count >= 2:
     let profiles = arguments.dropFirst(2).compactMap(AnalysisProfile.init(rawValue:))
     try await runValidation(folder: URL(filePath: arguments[1]), profiles: profiles.isEmpty ? AnalysisProfile.allCases : profiles)
+case "learning" where arguments.count >= 2:
+    try await runLearningSimulation(folder: URL(filePath: arguments[1]))
 case "benchmark" where arguments.count >= 2:
     try await runBenchmark(folder: URL(filePath: arguments[1], directoryHint: .isDirectory),
                            images: arguments.count > 2 ? Int(arguments[2]) ?? 100 : 100,
@@ -33,6 +35,7 @@ default:
     OpenCV \(FaceAnalyzer.openCVVersion)
     memoryscan-cli install              Modelle laden und prüfen
     memoryscan-cli validate <Ordner> [Profil …]   Erkennung prüfen: ein Unterordner pro Person
+    memoryscan-cli learning <Ordner>    Dazulernen simulieren: ein Unterordner pro Person
     memoryscan-cli benchmark <Ordner> [Bilder] [Worker] [Profil]   Durchsatz und Speicher messen
     """)
 }

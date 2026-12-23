@@ -101,12 +101,7 @@ actor AnalysisWorker {
         result.outcome = classification.outcome
         result.best = classification.best
         result.hasUnassessableFaces = classification.hasUnassessableFaces
-        let target: CopyTarget? = switch classification.outcome {
-        case .match: .confirmed
-        case .uncertain: .uncertain
-        default: nil
-        }
-        result.copyTarget = target.flatMap { context.copyTargets.contains($0) ? $0 : nil }
+        result.copyTarget = CopyTarget(classification.outcome).flatMap { context.copyTargets.contains($0) ? $0 : nil }
     }
 
     /// Liest die Datei vollständig und stellt sicher, dass sie sich dabei nicht verändert hat.

@@ -1,10 +1,10 @@
 # Tests und Messwerte
 
-Gemessen am 22. Dezember 2026 auf einem MacBook Air M2 (8 GB, macOS 27.3) am Netzteil. Für andere Macs gibt es keine Messwerte.
+Gemessen am 22. und 23. Dezember 2026 auf einem MacBook Air M2 (8 GB, macOS 27.3) am Netzteil. Für andere Macs gibt es keine Messwerte.
 
 ## Automatische Tests
 
-94 Tests in 17 Gruppen, alle bestanden (`Scripts/test.sh`, etwa 4 Sekunden).
+107 Tests in 18 Gruppen, alle bestanden (`Scripts/test.sh`, etwa 4 Sekunden).
 
 | Bereich | Was geprüft wird |
 | --- | --- |
@@ -16,13 +16,14 @@ Gemessen am 22. Dezember 2026 auf einem MacBook Air M2 (8 GB, macOS 27.3) am Net
 | Bilder | JPEG, PNG, HEIC, TIFF, BMP, WebP, EXIF-Ausrichtung, beschädigte Dateien |
 | Datenbank | Neustart, Löschen, Datenbank aus neuerer Version |
 | Klassifizierung | Schwellen, unsichere Gesichter, Testlauf-Vorschlag |
+| Dazulernen | Vorschlag, versehentliche Ablehnungen, Vorschau gleich Ergebnis, Entscheidungen bleiben, Datenbank aus Version 1.0 |
 | Echte Modelle | gleiche Person über Jahre, um 90, 180 und 270 Grad gedrehte Scans, defektes Modell |
 
 Die Tests verwenden synthetische Bilder. Nur die Gruppe „Echte Modelle“ braucht die NASA-Bilder und wird ohne sie übersprungen.
 
 ## Durchlauf der App
 
-`Scripts/automation.sh` bedient die Debug-App in der echten Sandbox: Modelle laden, Referenzen importieren, analysieren, pausieren, stoppen, fortsetzen, Testlauf per Tastatur, bestätigen, zurückziehen, alles löschen. Der Quellordner war danach laut Prüfsummen unverändert.
+`Scripts/automation.sh` bedient die Debug-App in der echten Sandbox: Modelle laden, Referenzen importieren, analysieren, pausieren, stoppen, fortsetzen, Vorschlag zum Dazulernen annehmen, Grenzen ändern, Testlauf per Tastatur, bestätigen, zurückziehen, alles löschen. Der Quellordner war danach laut Prüfsummen unverändert.
 
 ## Erkennungsqualität
 
@@ -36,9 +37,27 @@ Die Tests verwenden synthetische Bilder. Nur die Gruppe „Echte Modelle“ brau
 | **0,46 (Ausgewogen)** | **70 von 80** | **0 von 700** |
 | 0,52 (Streng) | 62 von 80 | 0 von 700 |
 
-Jede Zeile vergleicht nur ein Bild mit einem anderen. Mit mehreren Referenzen steigt die Chance, erkannt zu werden, aber auch die für Verwechslungen. Was zwischen „Prüfen ab“ und „Treffer ab“ liegt, geht nicht verloren, sondern landet bei „Unsicher“.
+Jede Zeile vergleicht nur ein Bild mit einem anderen. Mit mehreren Referenzen steigt die Chance, erkannt zu werden, aber auch die für Verwechslungen. Was zwischen den beiden Grenzen liegt, geht nicht verloren, sondern landet bei „Unsicher“.
 
 **Kinderbilder sind in diesen Zahlen nicht enthalten**, siehe [Einschränkungen](EINSCHRAENKUNGEN.md).
+
+### Dazulernen
+
+Simuliert mit 40 dieser Porträts: Jedes dient einmal als einzige Referenz. Dann werden unsichere Bilder richtig beurteilt, bis das erste bestätigt ist, und der Rest wird neu eingeordnet. Gezählt sind nur Durchgänge mit einer Bestätigung, jeweils ohne die beurteilten Bilder.
+
+| Empfindlichkeit | Durchgänge | Eigene Bilder: Treffer | Eigene Bilder: unsicher | Eigene Bilder: übersehen | Fremde als Treffer |
+| --- | --- | --- | --- | --- | --- |
+| Streng | 20 | 78 → 92 | 10 → 0 | 4 → 0 | 0 → 0 |
+| Ausgewogen | 13 | 45 → 51 | 5 → 0 | 1 → 0 | 0 → 0 |
+| Großzügig | 6 | 24 → 26 | 2 → 0 | 0 → 0 | 1 → 2 |
+
+Die Stichprobe ist klein und enthält keine Geschwister. Wie stark der Prüfstapel in einem Familienbestand schrumpft, lässt sich daraus nicht ableiten.
+
+Das Neu-Einordnen von 8.000 Bildern mit je drei Gesichtern, 30 Referenzen und 400 Ablehnungen dauerte 2,3 Sekunden (synthetische Daten, Debug-Build, ohne Kopieren).
+
+```bash
+cd Packages/MemoryScanKit && MEMORYSCAN_MODELS=.build/models swift run memoryscan-cli learning ../../TestData/nasa/single
+```
 
 ## Geschwindigkeit
 

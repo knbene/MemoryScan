@@ -41,8 +41,27 @@ Klicke auf „Unsichere prüfen“. Links steht das Foto mit eingekreistem Gesic
 | ← oder N | Nicht ich |
 | ↓ | Überspringen |
 | ↑ | Zurück |
+| R | Vorschlag annehmen und erneut prüfen |
 
-Bestätigte Bilder werden nie automatisch zu Referenzen.
+### Dazulernen
+
+Sobald du drei Bilder mit derselben vermuteten Referenz bestätigt hast, bietet MemoryScan an, deren Gesichter als weitere Referenzen zu übernehmen und die übrigen Bilder damit erneut zu prüfen. Du siehst vorher, welche Gesichter das sind, und kannst einzelne per Klick weglassen. Ohne deine Zustimmung wird kein Bild zur Referenz.
+
+- Neue Treffer werden kopiert, der Rest bleibt zum Prüfen. Die Fotos selbst werden dafür nicht noch einmal untersucht, das dauert deshalb nur Sekunden. Das geht auch mit Analysen aus Version 1.0.
+- Auch „Nicht ich“ hilft: Hast du dieselbe Person mindestens zweimal abgelehnt, sortiert MemoryScan ihre übrigen Bilder aus. Du findest sie unter „Kein Treffer“ mit einem Hinweis.
+- Übernommene Gesichter sind unter „Referenzbilder“ mit „Beim Prüfen gelernt“ gekennzeichnet und lassen sich dort löschen.
+- Bei „Später“ fragt MemoryScan nach zehn weiteren Bestätigungen wieder.
+
+## Grenzen einstellen
+
+Zu viele unsichere Bilder? Klicke in der Übersicht oder bei den Ergebnissen auf „Grenzen einstellen …“. Zwei Regler bestimmen, was passiert:
+
+- **Automatisch kopieren ab:** Weiter links wird mehr ohne Rückfrage kopiert, aber auch eher ein falsches Bild.
+- **Zum Prüfen vorlegen ab:** Weiter rechts musst du weniger prüfen, übersiehst aber eher ein Bild von dir.
+
+Das Diagramm zeigt alle Bilder deiner Analyse nach Ähnlichkeit. Darunter siehst du sofort, wie viele kopiert oder vorgelegt würden, und Beispiele direkt an der jeweiligen Grenze. Zeigen die Beispiele bei „Gerade noch vorgelegt“ nur noch andere Menschen, kann die Grenze weiter nach rechts. Geändert wird erst mit „Anwenden“.
+
+Deine Entscheidungen und schon kopierte Bilder bleiben, wie sie sind.
 
 ## In Apple Fotos importieren
 

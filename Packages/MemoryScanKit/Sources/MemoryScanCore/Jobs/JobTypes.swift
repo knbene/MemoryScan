@@ -56,7 +56,7 @@ public struct DateRange: Codable, Sendable, Equatable {
     }
 }
 
-/// Unveränderliche Einstellungen eines Auftrags.
+/// Einstellungen eines Auftrags. Nach dem Start ändern sich nur noch die Schwellen, und nur auf Wunsch des Benutzers.
 public struct JobConfiguration: Codable, Sendable, Equatable {
     public var kind: JobKind
     public var sourcePath: String
@@ -124,6 +124,8 @@ public enum ItemIssue: String, Codable, Sendable, CaseIterable {
     case empty, notAnImage, truncated, tooLarge, decodingFailed
     case permissionDenied, fileMissing, unreadable, changedDuringRead
     case inferenceFailed
+    /// Das Gesicht gehört zu einer Person, die der Mensch auf einem anderen Bild abgelehnt hat.
+    case knownOther
 }
 
 public enum CopyState: String, Codable, Sendable, CaseIterable {
@@ -134,7 +136,18 @@ public enum CopyState: String, Codable, Sendable, CaseIterable {
     public var isInDestination: Bool { self == .copied || self == .alreadyPresent }
 }
 
-public enum CopyTarget: String, Codable, Sendable { case confirmed, uncertain }
+public enum CopyTarget: String, Codable, Sendable {
+    case confirmed, uncertain
+
+    /// Wohin ein Bild mit diesem Ergebnis gehört, sofern es dafür einen Ordner gibt.
+    init?(_ outcome: Outcome) {
+        switch outcome {
+        case .match: self = .confirmed
+        case .uncertain: self = .uncertain
+        default: return nil
+        }
+    }
+}
 
 extension CopyState: SQLConvertible {}
 extension CopyTarget: SQLConvertible {}

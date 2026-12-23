@@ -19,7 +19,7 @@ struct RootView: View {
         }
         .task { await model.launch() }
         // Solange der Testlauf offen ist, erscheint die Meldung dort.
-        .modifier(MessageAlert(isActive: !model.isCalibrating))
+        .modifier(MessageAlert(isActive: !model.isCalibrating && model.adjustedJob == nil))
     }
 }
 
@@ -55,6 +55,7 @@ struct MainView: View {
         }
         .toolbar { RunControls() }
         .sheet(isPresented: $model.isCalibrating) { CalibrationView().environment(model) }
+        .sheet(item: $model.adjustedJob) { LimitsView(job: $0).environment(model) }
     }
 }
 

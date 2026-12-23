@@ -20,6 +20,8 @@ public struct ReferenceImage: Sendable, Equatable, Identifiable {
     /// `nil`, wenn die Embeddings fehlen oder zu einer anderen Modellversion gehören.
     public var faces: [AnalyzedFace]?
     public var selectedFace: Int?
+    /// Beim Prüfen aus einem bestätigten Bild übernommen.
+    public var isLearned = false
 
     public enum Status: Sendable, Equatable { case ready, needsSelection, unusable, needsAnalysis }
 

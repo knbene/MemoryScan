@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 extension Store {
-    private static let columns = "id, file_name, original_name, captured_at, year, faces, selected_face, model_key"
+    private static let columns = "id, file_name, original_name, captured_at, year, faces, selected_face, model_key, learned"
 
     private static func reference(_ row: SQLiteConnection.Row, modelKey: String) -> ReferenceImage {
         let isCurrent = row.optionalText(7) == modelKey
@@ -10,7 +10,7 @@ extension Store {
             id: row.int64(0), fileName: row.text(1), originalName: row.text(2), capturedAt: row.optionalDate(3),
             year: row.optionalInt(4),
             faces: isCurrent ? row.optionalData(5).flatMap { try? PropertyListDecoder().decode([AnalyzedFace].self, from: $0) } : nil,
-            selectedFace: row.optionalInt(6))
+            selectedFace: row.optionalInt(6), isLearned: row.bool(8))
     }
 
     func references(modelKey: String) throws -> [ReferenceImage] {
@@ -24,13 +24,13 @@ extension Store {
     }
 
     func insertReference(fileName: String, originalName: String, sha256: String, capturedAt: Date?, year: Int?,
-                         modelKey: String, faces: [AnalyzedFace], selectedFace: Int?) throws -> ReferenceImage {
+                         modelKey: String, faces: [AnalyzedFace], selectedFace: Int?, isLearned: Bool) throws -> ReferenceImage {
         try db.run("""
-            INSERT INTO reference (file_name, original_name, sha256, captured_at, year, created_at, model_key, faces, selected_face)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, [fileName, originalName, sha256, capturedAt, year, Date.now, modelKey, try Self.encode(faces), selectedFace])
+            INSERT INTO reference (file_name, original_name, sha256, captured_at, year, created_at, model_key, faces, selected_face, learned)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, [fileName, originalName, sha256, capturedAt, year, Date.now, modelKey, try Self.encode(faces), selectedFace, isLearned])
         return ReferenceImage(id: db.lastInsertedID, fileName: fileName, originalName: originalName, capturedAt: capturedAt,
-                              year: year, faces: faces, selectedFace: selectedFace)
+                              year: year, faces: faces, selectedFace: selectedFace, isLearned: isLearned)
     }
 
     func updateReference(_ id: Int64, selectedFace: Int) throws {

@@ -30,7 +30,7 @@ public actor ReferenceLibrary {
     /// Embeddings aller verwendbaren Referenzen.
     public func usableEmbeddings() async throws -> [ReferenceEmbedding] {
         try await all().filter { $0.status == .ready }.compactMap { reference in
-            reference.chosenFace.map { ReferenceEmbedding(referenceID: reference.id, year: reference.year, embedding: $0.embedding) }
+            reference.chosenFace.map { ReferenceEmbedding(referenceID: reference.id, year: reference.year, embedding: $0.embedding, isLearned: reference.isLearned) }
         }
     }
 
@@ -57,6 +57,13 @@ public actor ReferenceLibrary {
         let (faces, metadata) = try analyze(data, analyzer)
         guard !faces.isEmpty else { throw .noFace }
 
+        // Nur bei genau einem Gesicht ist die Wahl eindeutig. Sonst entscheidet der Mensch.
+        return try await save(data, sha256: sha256, url: url, capturedAt: metadata.capturedAt, faces: faces,
+                              selectedFace: faces.count == 1 ? 0 : nil, isLearned: false)
+    }
+
+    private func save(_ data: Data, sha256: String, url: URL, capturedAt: Date?, faces: [AnalyzedFace],
+                      selectedFace: Int?, isLearned: Bool) async throws(ReferenceImportFailure) -> ReferenceImage {
         let fileName = "\(UUID().uuidString).\(url.pathExtension.lowercased())"
         let target = directory.appending(path: fileName, directoryHint: .notDirectory)
         do {
@@ -64,16 +71,30 @@ public actor ReferenceLibrary {
                                                     attributes: [.posixPermissions: 0o700])
             try data.write(to: target, options: .atomic)
             return try await store.insertReference(
-                fileName: fileName, originalName: url.lastPathComponent, sha256: sha256,
-                capturedAt: metadata.capturedAt,
-                year: metadata.capturedAt.map { Calendar(identifier: .gregorian).component(.year, from: $0) },
-                modelKey: models.modelKey, faces: faces,
-                // Nur bei genau einem Gesicht ist die Wahl eindeutig. Sonst entscheidet der Mensch.
-                selectedFace: faces.count == 1 ? 0 : nil)
+                fileName: fileName, originalName: url.lastPathComponent, sha256: sha256, capturedAt: capturedAt,
+                year: capturedAt.map { Calendar(identifier: .gregorian).component(.year, from: $0) },
+                modelKey: models.modelKey, faces: faces, selectedFace: selectedFace, isLearned: isLearned)
         } catch {
             try? FileManager.default.removeItem(at: target)
             throw .storage
         }
+    }
+
+    // MARK: Aus bestätigten Bildern lernen
+
+    /// Übernimmt bestätigte Gesichter als Referenzen. Die Gesichter sind schon berechnet, das Bild wird nur kopiert.
+    /// - Returns: Anzahl der übernommenen Bilder. Inzwischen geänderte oder fehlende Dateien werden ausgelassen.
+    public func learn(_ faces: [LearnableFace], from source: URL) async throws -> Int {
+        var added = 0
+        for face in faces {
+            guard let sha256 = face.item.sha256, try await !store.hasReference(sha256: sha256) else { continue }
+            let url = source.appending(path: face.item.relativePath, directoryHint: .notDirectory)
+            guard let data = try? AnalysisWorker.read(url), FileHash.sha256(data) == sha256 else { continue }
+            _ = try await save(data, sha256: sha256, url: url, capturedAt: face.item.capturedAt, faces: face.faces,
+                               selectedFace: face.faceIndex, isLearned: true)
+            added += 1
+        }
+        return added
     }
 
     private func analyze(_ data: Data, _ analyzer: any FaceAnalyzing) throws(ReferenceImportFailure) -> ([AnalyzedFace], ImageMetadata) {

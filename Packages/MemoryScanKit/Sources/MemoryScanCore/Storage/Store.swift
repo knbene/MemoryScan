@@ -46,7 +46,7 @@ public enum ItemFilter: Hashable, Sendable {
 
 /// Alle dauerhaften Daten der Anwendung. SQLite-Aufrufe blockieren kurz, deshalb läuft der Actor auf eigener Queue.
 public actor Store {
-    static let schemaVersion = 1
+    static let schemaVersion = 2
     private let queue = DispatchSerialQueue(label: "MemoryScan.Store", qos: .userInitiated)
     public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
@@ -68,74 +68,86 @@ public actor Store {
         try Self.migrate(db)
     }
 
-    private static func migrate(_ db: SQLiteConnection) throws {
+    static func migrate(_ db: SQLiteConnection, to target: Int = schemaVersion) throws {
         let version = try db.rows("PRAGMA user_version") { $0.int(0) }.first ?? 0
         guard version <= schemaVersion else {
             throw DatabaseError(code: -1, message: "Datenbank stammt aus einer neueren Version")
         }
-        guard version < 1 else { return }
-        try db.transaction {
-            try db.execute(script: """
-            CREATE TABLE setting (key TEXT PRIMARY KEY, value BLOB NOT NULL) WITHOUT ROWID;
-
-            CREATE TABLE reference (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                file_name TEXT NOT NULL UNIQUE,
-                original_name TEXT NOT NULL,
-                sha256 TEXT NOT NULL UNIQUE,
-                captured_at REAL,
-                year INTEGER,
-                created_at REAL NOT NULL,
-                model_key TEXT,
-                faces BLOB,
-                selected_face INTEGER
-            );
-
-            CREATE TABLE analysis (
-                sha256 TEXT NOT NULL, model_key TEXT NOT NULL, profile TEXT NOT NULL,
-                faces BLOB NOT NULL,
-                PRIMARY KEY (sha256, model_key, profile)
-            ) WITHOUT ROWID;
-
-            CREATE TABLE job (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                kind TEXT NOT NULL, state TEXT NOT NULL, failure TEXT,
-                configuration BLOB NOT NULL, model_key TEXT NOT NULL,
-                created_at REAL NOT NULL, started_at REAL, finished_at REAL,
-                active_seconds REAL NOT NULL DEFAULT 0,
-                scan_completed INTEGER NOT NULL DEFAULT 0,
-                unreadable_folders BLOB, ignored_files INTEGER NOT NULL DEFAULT 0,
-                source_image_count INTEGER NOT NULL DEFAULT 0,
-                samples BLOB, stage_seconds BLOB
-            );
-
-            CREATE TABLE job_reference (
-                job_id INTEGER NOT NULL REFERENCES job(id) ON DELETE CASCADE,
-                reference_id INTEGER NOT NULL, year INTEGER, embedding BLOB NOT NULL,
-                PRIMARY KEY (job_id, reference_id)
-            ) WITHOUT ROWID;
-
-            CREATE TABLE job_item (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                job_id INTEGER NOT NULL REFERENCES job(id) ON DELETE CASCADE,
-                relative_path TEXT NOT NULL, byte_count INTEGER NOT NULL,
-                outcome TEXT, issue TEXT,
-                review TEXT NOT NULL DEFAULT 'none',
-                similarity REAL, best_face INTEGER, best_reference INTEGER,
-                face_count INTEGER NOT NULL DEFAULT 0, unassessable INTEGER NOT NULL DEFAULT 0,
-                captured_at REAL, processing_seconds REAL, sha256 TEXT,
-                copy_state TEXT NOT NULL DEFAULT 'none', copy_target TEXT, copy_path TEXT,
-                effective_outcome TEXT GENERATED ALWAYS AS (
-                    CASE review WHEN 'confirmed' THEN 'match' WHEN 'rejected' THEN 'noMatch' ELSE outcome END) VIRTUAL,
-                UNIQUE (job_id, relative_path)
-            );
-            CREATE INDEX job_item_pending ON job_item (job_id, id) WHERE outcome IS NULL;
-            CREATE INDEX job_item_outcome ON job_item (job_id, effective_outcome);
-            CREATE INDEX job_item_copy ON job_item (job_id, copy_state) WHERE copy_state != 'none';
-
-            PRAGMA user_version = 1;
-            """)
+        if version < 1 { try db.transaction { try createTables(db) } }
+        if version < 2, target >= 2 {
+            try db.transaction {
+                try db.execute(script: """
+                ALTER TABLE reference ADD COLUMN learned INTEGER NOT NULL DEFAULT 0;
+                ALTER TABLE job_reference ADD COLUMN learned INTEGER NOT NULL DEFAULT 0;
+                -- 1, sobald ein bestätigtes Bild beim Dazulernen berücksichtigt wurde.
+                ALTER TABLE job_item ADD COLUMN learned INTEGER NOT NULL DEFAULT 0;
+                PRAGMA user_version = 2;
+                """)
+            }
         }
+    }
+
+    private static func createTables(_ db: SQLiteConnection) throws {
+        try db.execute(script: """
+        CREATE TABLE setting (key TEXT PRIMARY KEY, value BLOB NOT NULL) WITHOUT ROWID;
+
+        CREATE TABLE reference (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            file_name TEXT NOT NULL UNIQUE,
+            original_name TEXT NOT NULL,
+            sha256 TEXT NOT NULL UNIQUE,
+            captured_at REAL,
+            year INTEGER,
+            created_at REAL NOT NULL,
+            model_key TEXT,
+            faces BLOB,
+            selected_face INTEGER
+        );
+
+        CREATE TABLE analysis (
+            sha256 TEXT NOT NULL, model_key TEXT NOT NULL, profile TEXT NOT NULL,
+            faces BLOB NOT NULL,
+            PRIMARY KEY (sha256, model_key, profile)
+        ) WITHOUT ROWID;
+
+        CREATE TABLE job (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL, state TEXT NOT NULL, failure TEXT,
+            configuration BLOB NOT NULL, model_key TEXT NOT NULL,
+            created_at REAL NOT NULL, started_at REAL, finished_at REAL,
+            active_seconds REAL NOT NULL DEFAULT 0,
+            scan_completed INTEGER NOT NULL DEFAULT 0,
+            unreadable_folders BLOB, ignored_files INTEGER NOT NULL DEFAULT 0,
+            source_image_count INTEGER NOT NULL DEFAULT 0,
+            samples BLOB, stage_seconds BLOB
+        );
+
+        CREATE TABLE job_reference (
+            job_id INTEGER NOT NULL REFERENCES job(id) ON DELETE CASCADE,
+            reference_id INTEGER NOT NULL, year INTEGER, embedding BLOB NOT NULL,
+            PRIMARY KEY (job_id, reference_id)
+        ) WITHOUT ROWID;
+
+        CREATE TABLE job_item (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            job_id INTEGER NOT NULL REFERENCES job(id) ON DELETE CASCADE,
+            relative_path TEXT NOT NULL, byte_count INTEGER NOT NULL,
+            outcome TEXT, issue TEXT,
+            review TEXT NOT NULL DEFAULT 'none',
+            similarity REAL, best_face INTEGER, best_reference INTEGER,
+            face_count INTEGER NOT NULL DEFAULT 0, unassessable INTEGER NOT NULL DEFAULT 0,
+            captured_at REAL, processing_seconds REAL, sha256 TEXT,
+            copy_state TEXT NOT NULL DEFAULT 'none', copy_target TEXT, copy_path TEXT,
+            effective_outcome TEXT GENERATED ALWAYS AS (
+                CASE review WHEN 'confirmed' THEN 'match' WHEN 'rejected' THEN 'noMatch' ELSE outcome END) VIRTUAL,
+            UNIQUE (job_id, relative_path)
+        );
+        CREATE INDEX job_item_pending ON job_item (job_id, id) WHERE outcome IS NULL;
+        CREATE INDEX job_item_outcome ON job_item (job_id, effective_outcome);
+        CREATE INDEX job_item_copy ON job_item (job_id, copy_state) WHERE copy_state != 'none';
+
+        PRAGMA user_version = 1;
+        """)
     }
 
     // MARK: Einstellungen
@@ -161,14 +173,18 @@ public actor Store {
             try db.run("INSERT INTO job (kind, state, configuration, model_key, created_at) VALUES (?, ?, ?, ?, ?)",
                        [configuration.kind, JobState.scanning, try JSONEncoder().encode(configuration), modelKey, Date.now])
             let id = db.lastInsertedID
-            for reference in references {
-                try db.run("INSERT INTO job_reference (job_id, reference_id, year, embedding) VALUES (?, ?, ?, ?)",
-                           [id, reference.referenceID, reference.year, reference.embedding.data])
-            }
+            try insert(references, for: id)
             return id
         }
         guard let job = try job(id) else { throw DatabaseError(code: -1, message: "Auftrag fehlt") }
         return job
+    }
+
+    func insert(_ references: [ReferenceEmbedding], for jobID: Int64) throws {
+        for reference in references {
+            try db.run("INSERT INTO job_reference (job_id, reference_id, year, embedding, learned) VALUES (?, ?, ?, ?, ?)",
+                       [jobID, reference.referenceID, reference.year, reference.embedding.data, reference.isLearned])
+        }
     }
 
     private static let jobColumns = """
@@ -228,8 +244,10 @@ public actor Store {
     }
 
     public func jobReferences(_ id: Int64) throws -> [ReferenceEmbedding] {
-        try db.rows("SELECT reference_id, year, embedding FROM job_reference WHERE job_id = ? ORDER BY reference_id", [id]) { row in
-            Embedding(data: row.data(2)).map { ReferenceEmbedding(referenceID: row.int64(0), year: row.optionalInt(1), embedding: $0) }
+        try db.rows("SELECT reference_id, year, embedding, learned FROM job_reference WHERE job_id = ? ORDER BY reference_id", [id]) { row in
+            Embedding(data: row.data(2)).map {
+                ReferenceEmbedding(referenceID: row.int64(0), year: row.optionalInt(1), embedding: $0, isLearned: row.bool(3))
+            }
         }.compactMap(\.self)
     }
 
@@ -247,12 +265,12 @@ public actor Store {
         }
     }
 
-    private static let itemColumns = """
+    static let itemColumns = """
     id, job_id, relative_path, byte_count, outcome, issue, review, similarity, best_face, best_reference,
     face_count, unassessable, captured_at, processing_seconds, sha256, copy_state, copy_target, copy_path
     """
 
-    private static func item(_ row: SQLiteConnection.Row) -> JobItem {
+    static func item(_ row: SQLiteConnection.Row) -> JobItem {
         JobItem(
             id: row.int64(0), jobID: row.int64(1), relativePath: row.text(2), byteCount: row.int64(3),
             outcome: row.optionalText(4).flatMap(Outcome.init(rawValue:)), issue: row.optionalText(5).flatMap(ItemIssue.init(rawValue:)),

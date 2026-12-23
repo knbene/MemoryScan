@@ -60,6 +60,8 @@ public actor JobRunner {
     private let publish: AsyncStream<JobSnapshot>.Continuation
     private let makeAnalyzer: AnalyzerFactory
 
+    /// Nur ausstehende Kopien nachholen, ohne offene Bilder zu untersuchen.
+    private let onlyCopies: Bool
     private var job: Job
     private var state: JobState
     private var counts = JobCounts()
@@ -70,11 +72,12 @@ public actor JobRunner {
     private var waitingWorkers = 0
     private var failure: JobFailure?
 
-    public init(job: Job, folders: Folders, store: Store, copier: SafeCopier,
+    public init(job: Job, folders: Folders, store: Store, copier: SafeCopier, onlyCopies: Bool = false,
                 makeAnalyzer: @escaping AnalyzerFactory = FaceAnalyzer.factory,
                 loadModels: @escaping @Sendable () async throws -> LoadedModels) {
         self.makeAnalyzer = makeAnalyzer
         jobID = job.id
+        self.onlyCopies = onlyCopies
         self.job = job
         self.folders = folders
         self.store = store
@@ -124,6 +127,12 @@ public actor JobRunner {
             } catch {
                 throw JobAbort(failure: .folderConflict)
             }
+        }
+        if onlyCopies {
+            try await change(to: .running)
+            counts = try await store.counts(jobID)
+            liveWorkers = 1
+            return try await finishPendingCopies()
         }
         guard let models = try? await loadModels() else { throw JobAbort(failure: .modelsUnavailable) }
         // Embeddings verschiedener Modellversionen sind nicht vergleichbar.
@@ -251,7 +260,7 @@ public actor JobRunner {
     private func leavePause() async {
         guard state == .paused else { return }
         state = .running
-        tracker.resume(at: Self.now())
+        if !onlyCopies { tracker.resume(at: Self.now()) }
         try? await store.transition(jobID, to: .running)
     }
 

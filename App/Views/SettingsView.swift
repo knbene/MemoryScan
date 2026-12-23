@@ -118,6 +118,8 @@ private struct YearPicker: View {
 struct RecognitionSettings: View {
     @Environment(AppModel.self) private var model
 
+    private var analysis: Job? { model.jobs.first { $0.id == model.selectedJobID } }
+
     var body: some View {
         @Bindable var model = model
         Section {
@@ -128,12 +130,13 @@ struct RecognitionSettings: View {
                 Text(model.settings.sensitivity.explanation)
             }
             if model.settings.sensitivity == .custom {
-                threshold("Treffer ab", model.settings.customThresholds.match) { value in
-                    model.settings.customThresholds = Thresholds(match: value, uncertain: model.settings.customThresholds.uncertain)
-                }
-                threshold("Prüfen ab", model.settings.customThresholds.uncertain) { value in
-                    model.settings.customThresholds = Thresholds(match: model.settings.customThresholds.match, uncertain: value)
-                }
+                LimitSliders(thresholds: $model.settings.customThresholds)
+            }
+            LabeledContent {
+                Button("Einstellen …") { model.adjustedJob = analysis }.disabled(model.isRunning || analysis == nil)
+            } label: {
+                Text("Grenzen an deinen Bildern einstellen")
+                Text("Du siehst sofort, wie viele Bilder der letzten Analyse kopiert oder dir vorgelegt würden.")
             }
             Picker(selection: $model.settings.profile) {
                 ForEach(AnalysisProfile.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -150,16 +153,7 @@ struct RecognitionSettings: View {
         } header: {
             Text("Erkennung")
         } footer: {
-            Text("Ähnlichkeit ist ein Vergleichswert zwischen −1 und 1 und keine Wahrscheinlichkeit. Änderungen gelten für neue Analysen.").foregroundStyle(.secondary)
-        }
-    }
-
-    private func threshold(_ title: LocalizedStringKey, _ value: Double, set: @escaping @MainActor @Sendable (Double) -> Void) -> some View {
-        LabeledContent(title) {
-            HStack {
-                Slider(value: Binding(get: { value }, set: set), in: Thresholds.allowedRange, step: 0.01).labelsHidden().frame(width: 220)
-                Text(Format.similarity(value)).monospacedDigit().frame(width: 38, alignment: .trailing)
-            }
+            Text("Ähnlichkeit ist ein Vergleichswert zwischen −1 und 1 und keine Wahrscheinlichkeit. Empfindlichkeit und Gründlichkeit gelten für neue Analysen.").foregroundStyle(.secondary)
         }
     }
 }

@@ -3,6 +3,7 @@
 ## Erkennung
 
 - **Kinderbilder sind nicht validiert.** Gemessen wurde nur mit Erwachsenen, weil keine freigegebenen Kinderbilder vorlagen. SFace und die Schwelle von OpenCV beruhen vor allem auf Fotos Erwachsener. Bei Kindern ist mit mehr übersehenen Bildern und mit Verwechslungen unter Geschwistern zu rechnen. Mach deshalb vor der ersten Analyse den Testlauf mit deinen eigenen Fotos.
+- **Dazulernen verstärkt auch Fehler.** Bestätigst du versehentlich Bilder von Geschwistern und übernimmst sie als Referenz, findet MemoryScan danach mehr davon. Sieh dir die vorgeschlagenen Gesichter deshalb an, bevor du zustimmst. Eine falsche Referenz lässt sich löschen, wirkt in der vorhandenen Analyse aber bis zum nächsten „Erneut prüfen“ weiter, und schon kopierte Bilder bleiben im Zielordner.
 - **Übersehene Bilder sind möglich.** Von hinten, stark im Profil, verdeckt, sehr klein oder unscharf erkennt die App niemanden. Prüfe bei wichtigen Jahren auch „Unsicher“ und „Kein Gesicht“.
 - **Die Validierung ist klein:** 43 Porträts von 10 Personen, oft gut beleuchtet. In einem Familienbestand mit tausenden Gesichtern kommen seltene Verwechslungen vor, die diese Stichprobe nicht zeigt.
 

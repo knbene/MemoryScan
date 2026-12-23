@@ -76,7 +76,8 @@ private struct Dashboard: View {
         case (.benchmark, _): "Benchmark"
         case (.calibration, _): "Testlauf"
         case (_, .scanning): "Ordner wird erfasst"
-        case (_, .running): snapshot.isWindingDown ? "Begonnene Bilder werden fertig" : "Analyse läuft"
+        case (_, .running) where snapshot.isWindingDown: "Begonnene Bilder werden fertig"
+        case (_, .running): snapshot.counts.pending == 0 && snapshot.counts.copyPending > 0 ? "Treffer werden kopiert" : "Analyse läuft"
         case (_, .paused): "Analyse pausiert"
         case (_, .stopped): "Analyse gestoppt"
         case (_, .completed): "Analyse abgeschlossen"
@@ -86,14 +87,9 @@ private struct Dashboard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.large) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.largeTitle.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                    Text(FolderReference(path: job.configuration.sourcePath, bookmark: Data())?.displayPath ?? "")
-                        .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                }
-                Spacer()
-                actions
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.large) { heading; actions }
+                VStack(alignment: .leading, spacing: Theme.Space.medium) { heading; HStack { actions } }
             }
             .sheet(isPresented: $isReviewing) { Task { await model.show(job) } } content: { ReviewView(job: job, mode: .uncertain) }
             notices
@@ -113,6 +109,16 @@ private struct Dashboard: View {
         }
     }
 
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.largeTitle.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            // Ein langer Pfad soll die Knöpfe nicht in die nächste Zeile drängen.
+            Text(FolderReference(path: job.configuration.sourcePath, bookmark: Data())?.displayPath ?? "")
+                .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
     @ViewBuilder private var actions: some View {
         if !model.isRunning {
             if job.state.isResumable {
@@ -123,6 +129,9 @@ private struct Dashboard: View {
             }
             if snapshot.kind == .analysis, snapshot.state == .completed, snapshot.counts.copied > 0 {
                 Button("Zielordner zeigen", action: revealDestination)
+            }
+            if snapshot.kind == .analysis, snapshot.counts.processed > 0 {
+                Button("Grenzen einstellen …") { model.adjustedJob = job }
             }
         }
     }

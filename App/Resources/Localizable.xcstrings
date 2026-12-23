@@ -115,6 +115,29 @@
           }
         }
       }
+    },
+    "MemoryScan kann diese Gesichter als Referenzen übernehmen und die übrigen %lld unsicheren Bilder damit erneut prüfen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "MemoryScan kann diese Gesichter als Referenzen übernehmen und das letzte unsichere Bild damit erneut prüfen."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "MemoryScan kann diese Gesichter als Referenzen übernehmen und die übrigen %lld unsicheren Bilder damit erneut prüfen."
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version": "1.0"

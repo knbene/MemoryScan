@@ -32,8 +32,8 @@ enum Automation {
         }
 
         /// Schickt einen echten Tastendruck an das vorderste Fenster.
-        func press(_ characters: String, code: UInt16) async {
-            guard let window = window() else { return }
+        func press(_ characters: String, code: UInt16, in target: NSWindow? = nil) async {
+            guard let window = target ?? window() else { return }
             for type in [NSEvent.EventType.keyDown, .keyUp] {
                 guard let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: code > 100 ? [.numericPad, .function] : [], timestamp: ProcessInfo.processInfo.systemUptime,
                                                    windowNumber: window.windowNumber, context: nil, characters: characters,
@@ -45,6 +45,67 @@ enum Automation {
         }
         func pressReturn() async { await press("\r", code: 36) }
         func pressArrow(_ key: Int, _ code: UInt16) async { await press(String(UnicodeScalar(key)!), code: code) }
+
+        func part(_ name: String, _ size: CGSize, dark: Bool = false, _ view: some View) async {
+            let bitmap = await Self.capture(view, size: size, model: model, dark: dark)
+            try? bitmap?.representation(using: .png, properties: [:])?.write(to: output.appending(path: "\(name).png"))
+        }
+        /// Prüft unsichere Bilder per Tastatur, bis der Vorschlag erscheint, nimmt ihn an und stellt danach die Grenzen ein.
+        func checkLearning(_ job: Job, _ store: Store) async {
+            func save(_ name: String, _ window: NSWindow) {
+                try? image(of: window)?.representation(using: .png, properties: [:])?.write(to: output.appending(path: "\(name).png"))
+            }
+            let person = ProcessInfo.processInfo.environment["PERSON"] ?? ""
+            let size = CGSize(width: 1000, height: 700)
+            let review = host(ReviewView(job: job, mode: .uncertain), size: size, model: model)
+            try? await Task.sleep(for: .milliseconds(1500))
+            save("40-pruefen", review)
+            let queue = (try? await store.items(job.id, filter: .outcome(.uncertain), sort: .similarity, limit: 5000, offset: 0)) ?? []
+            var judged = 0
+            for item in queue {
+                if await model.proposal(for: job, minimum: RematchService.minimumConfirmations) != nil { break }
+                // Auf Gruppenbildern steht nicht im Dateinamen, wer eingekreist ist.
+                if item.relativePath.contains("groups_") { await press(String(UnicodeScalar(NSDownArrowFunctionKey)!), code: 125, in: review); continue }
+                let isPerson = item.relativePath.contains(person)
+                await press(String(UnicodeScalar(isPerson ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey)!), code: isPerson ? 124 : 123, in: review)
+                judged += 1
+            }
+            try? await Task.sleep(for: .milliseconds(1200))
+            save("41-vorschlag", review)
+            review.appearance = NSAppearance(named: .darkAqua)
+            try? await Task.sleep(for: .milliseconds(500))
+            save("42-vorschlag-dunkel", review)
+            review.appearance = NSAppearance(named: .aqua)
+            let before = try? await store.counts(job.id)
+            await press("r", code: 15, in: review)
+            for _ in 0..<200 where await model.proposal(for: job, minimum: 1) != nil || model.isRunning { try? await Task.sleep(for: .milliseconds(100)) }
+            try? await Task.sleep(for: .milliseconds(1200))
+            save("43-erneut-geprueft", review)
+            log("Dazugelernt nach \(judged) Urteilen: \(before.map { "\($0)" } ?? "-") → \((try? await store.counts(job.id)).map { "\($0)" } ?? "-"), gelernte Referenzen \(model.references.count { $0.isLearned })")
+            review.close()
+
+            guard let current = try? await store.job(job.id) else { return }
+            let limits = host(LimitsView(job: current), size: CGSize(width: 720, height: 800), model: model)
+            try? await Task.sleep(for: .milliseconds(1800))
+            save("44-grenzen", limits)
+            limits.appearance = NSAppearance(named: .darkAqua)
+            try? await Task.sleep(for: .milliseconds(500))
+            save("45-grenzen-dunkel", limits)
+            limits.close()
+            // Mit einigen Ablehnungen zeigt das Fenster auch, wie viele Bilder dadurch wegfallen.
+            for item in ((try? await store.items(job.id, filter: .outcome(.uncertain), sort: .similarity, limit: 20, offset: 0)) ?? [])
+                .filter({ !$0.relativePath.contains(person) && !$0.relativePath.contains("groups_") }).prefix(3) {
+                _ = await model.decide(.rejected, on: item, folders: nil)
+            }
+            var wider = current
+            wider.configuration.thresholds = Thresholds(match: 0.35, uncertain: 0.25)
+            await part("46-grenzen-weiter", CGSize(width: 720, height: 800), LimitsView(job: wider))
+            let expected = (try? await model.services?.rematch.scores(job.id))?.counts(Thresholds(match: 0.40, uncertain: 0.25))
+            let applied = await model.apply(Thresholds(match: 0.40, uncertain: 0.25), .custom, to: current)
+            log("Grenzen 0,40/0,25: erwartet \(expected?.match ?? -1)/\(expected?.uncertain ?? -1), jetzt \(applied.summary?.after.match ?? -1)/\(applied.summary?.after.uncertain ?? -1), kopiert \((try? await store.counts(job.id))?.copied ?? -1), Problem \(applied.problem?.detail ?? "-")")
+            let files = FileManager.default.enumerator(at: destination, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL }.filter { !$0.hasDirectoryPath } ?? []
+            log("Dateien im Ziel: \(files.count)")
+        }
 
         let isQuick = ProcessInfo.processInfo.environment["REUSE"] != nil && model.jobs.contains { $0.configuration.kind == .analysis }
         if !isQuick {
@@ -105,10 +166,6 @@ enum Automation {
         await capture("16-ergebnisse-dunkel", dark: true)
         let loader = ResultsLoader()
         await loader.load(.init(jobID: model.selectedJobID, filter: .outcome(.match), sort: .similarity, search: "", revision: 0), store: model.services?.store)
-        func part(_ name: String, _ size: CGSize, dark: Bool = false, _ view: some View) async {
-            let bitmap = await Self.capture(view, size: size, model: model, dark: dark)
-            try? bitmap?.representation(using: .png, properties: [:])?.write(to: output.appending(path: "\(name).png"))
-        }
         await part("30-details", CGSize(width: 300, height: 860), ItemInspector(item: loader.items.first { $0.relativePath.contains("STS") }, loader: loader) { _, _, _ in })
         await part("31-details-dunkel", CGSize(width: 300, height: 860), dark: true, ItemInspector(item: loader.items.last, loader: loader) { _, _, _ in })
         await part("32-seitenleiste", CGSize(width: 215, height: 400), Sidebar())
@@ -130,6 +187,10 @@ enum Automation {
         await capture("18-modelle")
         model.section = .settings
         await capture("19-einstellungen")
+
+        if let id = model.selectedJobID, let job = model.jobs.first(where: { $0.id == id }), let store = model.services?.store {
+            await checkLearning(job, store)
+        }
 
         // Testlauf nur mit der Tastatur: starten, jedes Bild beurteilen, Auswertung öffnen, Vorschlag übernehmen.
         let source = model.settings.source
@@ -190,14 +251,19 @@ enum Automation {
 
     /// Seitenleiste und Detailspalte liegen in der App auf Glas. Hier werden sie einzeln in ein schlichtes Fenster gesetzt.
     private static func capture(_ view: some View, size: CGSize, model: AppModel, dark: Bool = false) async -> NSBitmapImageRep? {
+        let window = host(view, size: size, model: model, dark: dark)
+        try? await Task.sleep(for: .milliseconds(1600))
+        defer { window.close() }
+        return image(of: window)
+    }
+
+    private static func host(_ view: some View, size: CGSize, model: AppModel, dark: Bool = false) -> NSWindow {
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.contentView = NSHostingView(rootView: view.environment(model).tint(Color.accentColor).frame(width: size.width, height: size.height))
-        window.orderFront(nil)
-        try? await Task.sleep(for: .milliseconds(1600))
-        defer { window.close() }
-        return image(of: window)
+        window.makeKeyAndOrderFront(nil)
+        return window
     }
 }
 #endif

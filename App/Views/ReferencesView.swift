@@ -208,6 +208,9 @@ private struct ReferenceCard: View {
                         .help("Anderes Gesicht auswählen")
                 }
             }
+            if reference.isLearned {
+                Label("Beim Prüfen gelernt", systemImage: "checkmark.circle").font(.caption).foregroundStyle(.secondary)
+            }
             if let hint {
                 Label(hint.text, systemImage: "exclamationmark.circle.fill").font(.caption).foregroundStyle(hint.color)
                     .fixedSize(horizontal: false, vertical: true)

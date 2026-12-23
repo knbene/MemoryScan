@@ -61,6 +61,7 @@ nonisolated struct Services: Sendable {
     let references: ReferenceLibrary
     let copier: SafeCopier
     let review: ReviewService
+    let rematch: RematchService
     let eraser: DataEraser
     let directory: URL
 
@@ -75,7 +76,7 @@ nonisolated struct Services: Sendable {
         let references = ReferenceLibrary(store: store, models: models, directory: directory.appending(path: "References", directoryHint: .isDirectory))
         let copier = SafeCopier()
         return Services(store: store, models: models, references: references, copier: copier,
-                        review: ReviewService(store: store, copier: copier),
+                        review: ReviewService(store: store, copier: copier), rematch: RematchService(store: store),
                         eraser: DataEraser(store: store, references: references), directory: directory)
     }
 }
@@ -89,6 +90,8 @@ final class AppModel {
     var section: SidebarSection? = .overview
     var message: UserMessage?
     var isCalibrating = false
+    /// Analyse, deren Grenzen gerade eingestellt werden.
+    var adjustedJob: Job?
     /// Auftrag, dessen Bilder unter „Ergebnisse“ gezeigt werden.
     var selectedJobID: Int64?
 
@@ -319,19 +322,21 @@ final class AppModel {
         await run(current)
     }
 
-    private func run(_ job: Job) async {
+    private func run(_ job: Job, onlyCopies: Bool = false) async {
         guard let services, !isRunning else { return }
         guard let folders = JobFolders(job.configuration) else {
             message = UserMessage(title: String(localized: "Quellordner nicht erreichbar"), detail: JobFailure.sourceUnavailable.text)
             return
         }
-        let runner = JobRunner(job: job, folders: folders.runnerFolders, store: services.store, copier: services.copier) {
+        let runner = JobRunner(job: job, folders: folders.runnerFolders, store: services.store, copier: services.copier, onlyCopies: onlyCopies) {
             try await services.models.load()
         }
         self.runner = runner
         isRunning = true
         if job.configuration.kind == .analysis { selectedJobID = job.id }
-        snapshot = JobSnapshot(jobID: job.id, kind: job.configuration.kind, state: job.state)
+        var initial = JobSnapshot(jobID: job.id, kind: job.configuration.kind, state: job.state)
+        if onlyCopies { initial.counts = (try? await services.store.counts(job.id)) ?? initial.counts }
+        snapshot = initial
         await reloadJobs()
         // Der Mac soll während einer langen Analyse nicht von selbst einschlafen.
         let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Bildanalyse")
@@ -345,7 +350,7 @@ final class AppModel {
             isRunning = false
             resultsRevision += 1
             await reloadJobs()
-            if state == .failed, let failure = jobs.first(where: { $0.id == job.id })?.failure {
+            if state == .failed, !onlyCopies, let failure = jobs.first(where: { $0.id == job.id })?.failure {
                 message = UserMessage(title: String(localized: "\(String(localized: job.configuration.kind.title)) abgebrochen"), detail: failure.text)
             }
         }
@@ -408,6 +413,68 @@ final class AppModel {
     }
 
     func noteResultsChanged() { resultsRevision += 1 }
+
+    // MARK: Neu einordnen
+
+    /// Bestätigte Gesichter, die als weitere Referenzen taugen.
+    func proposal(for job: Job, minimum: Int) async -> LearningProposal? {
+        guard let services else { return nil }
+        return try? await services.rematch.proposal(job.id, minimum: minimum)
+    }
+
+    /// Übernimmt bestätigte Gesichter als Referenzen, prüft damit alle offenen Bilder erneut und kopiert neue Treffer.
+    func learn(_ faces: [LearnableFace], for job: Job) async -> (summary: RematchSummary?, problem: UserMessage?) {
+        await rematch(job) { services, folders in
+            guard services.models.modelKey == job.modelKey else { throw RematchError.modelChanged }
+            _ = try await services.references.learn(faces, from: folders.source.url)
+            let summary = try await services.rematch.apply(job.id, references: services.references.usableEmbeddings(), modelKey: services.models.modelKey)
+            try await services.rematch.markLearned(job.id)
+            return summary
+        }
+    }
+
+    /// Wendet neue Grenzen auf eine vorhandene Analyse an und kopiert neue Treffer.
+    func apply(_ thresholds: Thresholds, _ sensitivity: Sensitivity, to job: Job) async -> (summary: RematchSummary?, problem: UserMessage?) {
+        await rematch(job) { services, _ in
+            try await services.rematch.apply(job.id, sensitivity: sensitivity, thresholds: thresholds)
+        }
+    }
+
+    private func rematch(_ job: Job, _ work: (Services, JobFolders) async throws -> RematchSummary) async -> (summary: RematchSummary?, problem: UserMessage?) {
+        guard let services, !isRunning else { return (nil, nil) }
+        let title = String(localized: "Bilder nicht neu eingeordnet")
+        guard let folders = JobFolders(job.configuration) else { return (nil, UserMessage(title: title, detail: JobFailure.sourceUnavailable.text)) }
+        guard folders.confirmed != nil || job.configuration.destinationPath == nil else {
+            return (nil, UserMessage(title: title, detail: JobFailure.destinationUnavailable.text))
+        }
+        isRunning = true
+        let summary: RematchSummary
+        do {
+            summary = try await work(services, folders)
+        } catch {
+            isRunning = false
+            log.error("Neu einordnen fehlgeschlagen: \(error)")
+            await reloadReferences()
+            return (nil, UserMessage(title: title, detail: (error as? RematchError)?.text ?? JobFailure.database.text))
+        }
+        isRunning = false
+        var problem: UserMessage?
+        if summary.after.copyPending > 0, let current = try? await services.store.job(job.id) {
+            await run(current, onlyCopies: true)
+            await waitForRun()
+            if let failure = jobs.first(where: { $0.id == job.id })?.failure {
+                problem = UserMessage(title: String(localized: "Neue Treffer nicht kopiert"), detail: failure.text)
+            } else if let counts = try? await services.store.counts(job.id), counts.copyPending > 0 {
+                problem = UserMessage(title: String(localized: "Noch nicht alle Treffer kopiert"),
+                                      detail: String(localized: "Klicke in der Übersicht auf „Fortsetzen“, sobald der Zielordner bereit ist."))
+            }
+        }
+        await reloadReferences()
+        await reloadJobs()
+        resultsRevision += 1
+        if let current = jobs.first(where: { $0.id == job.id }) { await show(current) }
+        return (summary, problem)
+    }
 
     // MARK: Bericht und Löschen
 

@@ -25,7 +25,7 @@ Gibst du das DMG an andere weiter, blockiert macOS dort den ersten Start, solang
 
 | Dokument | Inhalt |
 | --- | --- |
-| [Bedienung](docs/BEDIENUNG.md) | Einrichten, analysieren, unsichere Treffer prüfen |
+| [Bedienung](docs/BEDIENUNG.md) | Einrichten, analysieren, unsichere Treffer prüfen, Grenzen einstellen |
 | [Architektur](docs/ARCHITEKTUR.md) | Aufbau, Entscheidungen, Umsetzungsetappen |
 | [Build](docs/BUILD.md) | Bauen, signieren, notarisieren |
 | [Modelle und Lizenzen](docs/MODELLE-UND-LIZENZEN.md) | Herkunft, Versionen, Prüfsummen |
